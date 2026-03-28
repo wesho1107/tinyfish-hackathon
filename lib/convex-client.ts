@@ -7,7 +7,7 @@ import type {
 } from "@/core/contracts";
 
 function getConvexUrl() {
-  return process.env.CONVEX_URL ?? process.env.NEXT_PUBLIC_CONVEX_URL ?? null;
+  return process.env.NEXT_PUBLIC_CONVEX_URL ?? process.env.CONVEX_URL ?? null;
 }
 
 export function hasConvexDeployment() {
@@ -27,7 +27,7 @@ const submitComparisonRef = makeFunctionReference<
   "action",
   SubmitComparisonInput,
   ComparisonSession
->("comparison:submitComparison");
+>("comparisonActions:beginComparison");
 
 const getComparisonSessionRef = makeFunctionReference<
   "query",
@@ -39,7 +39,7 @@ const sendChatMessageRef = makeFunctionReference<
   "action",
   { sessionId: string; message: string },
   ComparisonSession
->("comparison:sendChatMessage");
+>("comparisonActions:sendChatMessage");
 
 export async function submitComparisonToConvex(input: SubmitComparisonInput) {
   return getClient().action(submitComparisonRef, input);

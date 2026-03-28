@@ -68,6 +68,17 @@ export type ChatMessage = {
   citations?: Citation[];
 };
 
+export type MarketProgress = {
+  marketSlug: string;
+  label: string;
+  productStatus: BranchStatus;
+  flightStatus: BranchStatus;
+  stage: string;
+  sourceCount: number;
+  completedSources: number;
+  error?: string;
+};
+
 export type ComparisonResult = {
   destinationSlug: string;
   localReferencePriceSGD: number | null;
@@ -95,9 +106,11 @@ export type ComparisonSession = {
   summary: string;
   createdAt: string;
   updatedAt: string;
+  originObservations: ProductObservation[];
   results: ComparisonResult[];
   messages: ChatMessage[];
   notices: string[];
+  marketProgress: MarketProgress[];
 };
 
 export type SubmitComparisonInput = {

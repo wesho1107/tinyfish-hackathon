@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 
-import {
-  getComparisonSessionFromConvex,
-  hasConvexDeployment,
-} from "@/lib/convex-client";
-import { getDemoSession } from "@/lib/demo-store";
+import { getLiveSession } from "@/lib/live-session-store";
 
 export const runtime = "nodejs";
 
@@ -15,9 +11,7 @@ export async function GET(
   const { sessionId } = await context.params;
 
   try {
-    const session = hasConvexDeployment()
-      ? await getComparisonSessionFromConvex(sessionId)
-      : getDemoSession(sessionId);
+    const session = getLiveSession(sessionId);
 
     if (!session) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });

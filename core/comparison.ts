@@ -4,6 +4,7 @@ import type {
   Market,
   ProductObservation,
 } from "@/core/contracts";
+import { getMarketBySlug } from "@/core/markets";
 
 export function pickBestObservation(observations: ProductObservation[]) {
   return [...observations].sort(
@@ -25,11 +26,11 @@ export function calculateBreakEvenQuantity(
   }
 
   const unitMargin = localReferencePriceSGD - overseasBestPriceSGD;
-  if (unitMargin <= 0) {
+  if (unitMargin <= 0.01) {
     return null;
   }
 
-  return Math.ceil(travelCostSGD / unitMargin);
+  return Math.max(1, Math.ceil(travelCostSGD / unitMargin));
 }
 
 export function calculateProfit(
@@ -86,7 +87,7 @@ export function buildComparisonResult(params: {
   );
 
   const coverageNotes: string[] = [];
-  if (destinationObservations.length < 3) {
+  if (destinationObservations.length < 2) {
     coverageNotes.push(
       `Only ${destinationObservations.length} store observation${destinationObservations.length === 1 ? "" : "s"} found in ${destination.city}.`,
     );
@@ -96,9 +97,9 @@ export function buildComparisonResult(params: {
   }
 
   const confidence =
-    destinationObservations.length >= 3 && bestFlightQuote
+    destinationObservations.length >= 2 && bestFlightQuote
       ? "high"
-      : destinationObservations.length >= 2
+      : destinationObservations.length >= 1
         ? "medium"
         : "low";
 
@@ -124,18 +125,31 @@ export function buildSummary(params: {
   origin: Market;
   results: ComparisonResult[];
 }) {
-  const profitableResults = params.results
-    .filter((result) => typeof result.profitSGD === "number")
-    .sort((left, right) => (right.profitSGD ?? 0) - (left.profitSGD ?? 0));
-  const best = profitableResults[0];
+  const bestBreakEven = params.results
+    .filter(
+      (result): result is ComparisonResult & { breakEvenQuantity: number } =>
+        typeof result.breakEvenQuantity === "number",
+    )
+    .sort((left, right) => left.breakEvenQuantity - right.breakEvenQuantity)[0];
 
-  if (!best) {
-    return `No destination currently beats ${params.origin.city} once return flight cost is included for ${params.quantity} tins.`;
+  if (!bestBreakEven) {
+    const cheapest = [...params.results]
+      .filter(
+        (result): result is ComparisonResult & { overseasBestPriceSGD: number } =>
+          typeof result.overseasBestPriceSGD === "number",
+      )
+      .sort(
+        (left, right) => left.overseasBestPriceSGD - right.overseasBestPriceSGD,
+      )[0];
+
+    if (!cheapest) {
+      return `Waiting on enough pricing evidence to compare against ${params.origin.city}.`;
+    }
+
+    return `${getMarketBySlug(cheapest.destinationSlug)?.city ?? "That destination"} has the lowest overseas sticker price right now, but none of the routes break even once return flight cost is included.`;
   }
 
-  return `${best.destinationSlug
-    .split("-")
-    .slice(0, -1)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ")} leads the comparison with an estimated profit of SGD ${best.profitSGD?.toFixed(2)} for ${params.quantity} tins.`;
+  const bestLabel =
+    getMarketBySlug(bestBreakEven.destinationSlug)?.city ?? "That destination";
+  return `${bestLabel} currently has the fastest break-even path at roughly ${bestBreakEven.breakEvenQuantity} tins, based on the cheapest return fare and the strongest observed price gap.`;
 }

@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Geist } from "next/font/google";
-import { cn } from "@/lib/utils";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const serif = localFont({
   variable: "--font-display",
@@ -28,7 +24,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("h-full", "antialiased", serif.variable, mono.variable, "font-sans", geist.variable)}>
+    <html
+      lang="en"
+      className={`${serif.variable} ${mono.variable} h-full font-sans antialiased`}
+    >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

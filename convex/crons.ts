@@ -2,7 +2,7 @@ import { cronJobs, makeFunctionReference } from "convex/server";
 
 const crons = cronJobs();
 const refreshMonthlyMatchaRef = makeFunctionReference<"action", Record<string, never>, null>(
-  "comparison:refreshMonthlyMatcha",
+  "comparisonActions:refreshMonthlyMatcha",
 );
 
 crons.monthly(

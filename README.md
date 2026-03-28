@@ -50,7 +50,7 @@ If you do not configure live credentials yet, the app runs in demo mode with det
 - `OPENAI_API_KEY`: enables grounded summaries and chat responses.
 - `OPENAI_MODEL`: defaults to `gpt-5.2`.
 - `TINYFISH_API_KEY`: enables live TinyFish scraping.
-- `TINYFISH_BASE_URL`: defaults to `https://api.tinyfish.ai`.
+- `TINYFISH_BASE_URL`: defaults to `https://agent.tinyfish.ai`.
 - `NEXT_PUBLIC_CONVEX_URL` and `CONVEX_URL`: enable the live Convex-backed API path.
 
 ## Backend Notes
@@ -72,7 +72,8 @@ npm run build
 - `components/dashboard.tsx`: client-side comparison shell
 - `app/api/comparison/*`: Next API routes with Convex or demo-mode fallback
 - `convex/schema.ts`: database schema
-- `convex/comparison.ts`: orchestration, scraping, persistence, and chat actions
+- `convex/comparison.ts`: Convex queries and mutations
+- `convex/comparisonActions.ts`: Node-runtime Convex actions for scraping, orchestration, and chat
 - `core/integrations.ts`: TinyFish/OpenAI adapters with fallback behavior
 
 ## Next Steps

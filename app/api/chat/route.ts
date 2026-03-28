@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { ChatRequest } from "@/core/contracts";
-import { hasConvexDeployment, sendChatMessageToConvex } from "@/lib/convex-client";
-import { sendDemoChatMessage } from "@/lib/demo-store";
+import { sendLiveChatMessage } from "@/lib/live-session-store";
 
 export const runtime = "nodejs";
 
@@ -17,9 +16,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const session = hasConvexDeployment()
-      ? await sendChatMessageToConvex(payload.sessionId, payload.message)
-      : await sendDemoChatMessage(payload.sessionId, payload.message);
+    const session = await sendLiveChatMessage(payload.sessionId, payload.message);
 
     return NextResponse.json(session);
   } catch (error) {

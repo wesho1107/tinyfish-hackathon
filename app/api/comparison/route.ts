@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { SubmitComparisonInput } from "@/core/contracts";
-import { hasConvexDeployment, submitComparisonToConvex } from "@/lib/convex-client";
-import { createDemoSession } from "@/lib/demo-store";
+import { createLiveSession } from "@/lib/live-session-store";
 
 export const runtime = "nodejs";
 
@@ -13,6 +12,7 @@ function isValidPayload(payload: Partial<SubmitComparisonInput>): payload is Sub
       payload.productCategory === "matcha" &&
       Array.isArray(payload.destinationSlugs) &&
       payload.destinationSlugs.length > 0 &&
+      payload.destinationSlugs.length <= 2 &&
       typeof payload.quantity === "number",
   );
 }
@@ -27,9 +27,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const session = hasConvexDeployment()
-      ? await submitComparisonToConvex(payload)
-      : createDemoSession(payload);
+    const session = createLiveSession(payload);
     return NextResponse.json(session);
   } catch (error) {
     return NextResponse.json(

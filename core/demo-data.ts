@@ -203,33 +203,36 @@ export function buildDemoSession(
     summary,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
+    originObservations,
     results,
     messages,
     notices: [
       "Demo mode is active until Convex, TinyFish, and OpenAI environment variables are configured.",
     ],
+    marketProgress: [],
   };
 }
 
 export function buildDemoChatReply(session: ComparisonSession, question: string) {
   const normalizedQuestion = question.toLowerCase();
-  const profitable = [...session.results]
-    .filter((result) => typeof result.profitSGD === "number")
-    .sort((left, right) => (right.profitSGD ?? 0) - (left.profitSGD ?? 0));
+  const breakEvenResults = [...session.results]
+    .filter(
+      (result): result is typeof result & { breakEvenQuantity: number } =>
+        typeof result.breakEvenQuantity === "number",
+    )
+    .sort((left, right) => left.breakEvenQuantity - right.breakEvenQuantity);
 
   if (normalizedQuestion.includes("best") || normalizedQuestion.includes("cheapest")) {
-    const top = profitable[0];
+    const top = breakEvenResults[0];
     if (!top) {
-      return "No destination is currently profitable once flight cost is included.";
+      return "No destination currently breaks even once flight cost is included, although you can still inspect which market has the lowest overseas sticker price.";
     }
 
-    return `The strongest destination is ${getMarketBySlug(top.destinationSlug)?.label ?? top.destinationSlug}. Its best normalized matcha price is ${top.overseasBestPriceSGD?.toFixed(2)} SGD, and the current margin at quantity ${session.quantity} is ${top.profitSGD?.toFixed(2)} SGD.`;
+    return `The strongest destination is ${getMarketBySlug(top.destinationSlug)?.label ?? top.destinationSlug}. Its best normalized matcha price is ${top.overseasBestPriceSGD?.toFixed(2)} SGD and the current break-even point is about ${top.breakEvenQuantity} tins.`;
   }
 
   if (normalizedQuestion.includes("break")) {
-    const firstBreakEven = profitable.find(
-      (result) => typeof result.breakEvenQuantity === "number",
-    );
+    const firstBreakEven = breakEvenResults[0];
     if (!firstBreakEven) {
       return "There is no break-even quantity right now because the flight-adjusted margin is not positive.";
     }

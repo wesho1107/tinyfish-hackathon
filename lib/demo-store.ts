@@ -145,6 +145,7 @@ export function createDemoSession(input: SubmitComparisonInput) {
     summary: "Dispatching concurrent matcha and flight lookups...",
     createdAt: now,
     updatedAt: now,
+    originObservations: [],
     results: [],
     messages: [
       {
@@ -156,6 +157,7 @@ export function createDemoSession(input: SubmitComparisonInput) {
       },
     ],
     notices: ["Demo mode is simulating Convex-backed orchestration."],
+    marketProgress: [],
   };
 
   sessions.set(id, session);
