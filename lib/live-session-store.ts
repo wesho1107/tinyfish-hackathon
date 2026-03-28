@@ -15,6 +15,11 @@ import {
   generateSessionSummary,
 } from "@/core/integrations";
 import { getMarketBySlug } from "@/core/markets";
+import {
+  getStoredProductObservations,
+  hasConvexDeployment,
+  saveProductObservationsToConvex,
+} from "@/lib/convex-client";
 
 type ProductCacheEntry = {
   observations: ProductObservation[];
@@ -46,6 +51,28 @@ function isFutureDate(value: string) {
   return new Date(value).getTime() > Date.now();
 }
 
+function getObservationPoolKey(observation: ProductObservation) {
+  return `${observation.sourceUrl}::${observation.productName}::${observation.packSizeValue}${observation.packSizeUnit}`;
+}
+
+function mergeObservationPool(observations: ProductObservation[]) {
+  const pooled = new Map<string, ProductObservation>();
+  for (const observation of observations) {
+    const key = getObservationPoolKey(observation);
+    const existing = pooled.get(key);
+    if (
+      !existing ||
+      new Date(observation.scrapedAt).getTime() > new Date(existing.scrapedAt).getTime()
+    ) {
+      pooled.set(key, observation);
+    }
+  }
+
+  return [...pooled.values()].sort(
+    (left, right) => left.normalizedPriceSGD - right.normalizedPriceSGD,
+  );
+}
+
 function createInitialMarketProgress(input: SubmitComparisonInput): MarketProgress[] {
   const marketSlugs = [input.originSlug, ...input.destinationSlugs];
   return marketSlugs.map((marketSlug) => {
@@ -57,8 +84,8 @@ function createInitialMarketProgress(input: SubmitComparisonInput): MarketProgre
       flightStatus: marketSlug === input.originSlug ? "idle" : "loading",
       stage:
         marketSlug === input.originSlug
-          ? "Queued for source discovery"
-          : "Queued for source discovery and fare checks",
+          ? "Queueing stores"
+          : "Queueing stores and fare",
       sourceCount: 0,
       completedSources: 0,
     };
@@ -99,31 +126,57 @@ async function resolveProductMarket(
   sessionId: string,
   marketSlug: string,
 ) {
-  const cached = productCache.get(marketSlug);
-  if (cached && isFutureDate(cached.validUntil)) {
-    console.log(`[Backend] Product cache hit for ${marketSlug}`);
-    updateMarketProgress(sessionId, marketSlug, (entry) => ({
-      ...entry,
-      productStatus: "ready",
-      stage: "Using cached matcha prices",
-      sourceCount: cached.observations.length,
-      completedSources: cached.observations.length,
-      error: undefined,
-    }));
-    return cached.observations;
-  }
-
   const market = getMarketBySlug(marketSlug);
   if (!market) {
     throw new Error(`Unknown market ${marketSlug}`);
   }
 
+  let storedObservations: ProductObservation[] = [];
+  if (hasConvexDeployment()) {
+    try {
+      storedObservations = await getStoredProductObservations(marketSlug, "matcha");
+    } catch (error) {
+      console.log(
+        `[Backend] Convex product read failed for ${marketSlug}: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+      );
+    }
+  }
+
+  if (storedObservations.length > 0) {
+    updateMarketProgress(sessionId, marketSlug, (entry) => ({
+      ...entry,
+      productStatus: "loading",
+      stage: `Loaded ${storedObservations.length} saved source${storedObservations.length === 1 ? "" : "s"}`,
+      sourceCount: storedObservations.length,
+      completedSources: storedObservations.length,
+      error: undefined,
+    }));
+  }
+
+  const cached = productCache.get(marketSlug);
+  if (cached && isFutureDate(cached.validUntil)) {
+    console.log(`[Backend] Product cache hit for ${marketSlug}`);
+    storedObservations = mergeObservationPool([...storedObservations, ...cached.observations]);
+    updateMarketProgress(sessionId, marketSlug, (entry) => ({
+      ...entry,
+      productStatus: "loading",
+      stage: `Loaded ${storedObservations.length} pooled source${storedObservations.length === 1 ? "" : "s"}`,
+      sourceCount: storedObservations.length,
+      completedSources: storedObservations.length,
+      error: undefined,
+    }));
+  }
+
   updateMarketProgress(sessionId, marketSlug, (entry) => ({
     ...entry,
     productStatus: "loading",
-    stage: "Discovering store URLs",
-    sourceCount: 0,
-    completedSources: 0,
+    stage: storedObservations.length
+      ? "Refreshing 2 stores"
+      : "Finding 2 stores",
+    sourceCount: Math.max(entry.sourceCount, storedObservations.length),
+    completedSources: storedObservations.length,
     error: undefined,
   }));
 
@@ -134,25 +187,40 @@ async function resolveProductMarket(
         ...entry,
         productStatus: progress.status === "ready" ? "ready" : "loading",
         stage: `${progress.sourceStore}: ${progress.detail ?? progress.status}`,
-        sourceCount: progress.total,
-        completedSources: progress.completed,
+        sourceCount: Math.max(entry.sourceCount, storedObservations.length + progress.total),
+        completedSources: storedObservations.length + progress.completed,
       }));
     },
   });
 
+  if (hasConvexDeployment()) {
+    try {
+      await saveProductObservationsToConvex(marketSlug, "matcha", observations);
+      storedObservations = await getStoredProductObservations(marketSlug, "matcha");
+    } catch (error) {
+      console.log(
+        `[Backend] Convex product write failed for ${marketSlug}: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+      );
+    }
+  }
+
+  const pooledObservations = mergeObservationPool([...storedObservations, ...observations]);
+
   productCache.set(marketSlug, {
-    observations,
-    validUntil: observations[0]?.validUntil ?? new Date().toISOString(),
+    observations: pooledObservations,
+    validUntil: pooledObservations[0]?.validUntil ?? new Date().toISOString(),
   });
   updateMarketProgress(sessionId, marketSlug, (entry) => ({
     ...entry,
     productStatus: "ready",
-    stage: `Captured ${observations.length} matcha observations`,
-    sourceCount: Math.max(entry.sourceCount, observations.length),
-    completedSources: Math.max(entry.sourceCount, observations.length),
+    stage: `Ready with ${pooledObservations.length} pooled sources`,
+    sourceCount: Math.max(entry.sourceCount, pooledObservations.length),
+    completedSources: Math.max(entry.sourceCount, pooledObservations.length),
     error: undefined,
   }));
-  return observations;
+  return pooledObservations;
 }
 
 async function resolveFlightMarket(
@@ -183,7 +251,7 @@ async function resolveFlightMarket(
   updateMarketProgress(sessionId, destinationSlug, (entry) => ({
     ...entry,
     flightStatus: "loading",
-    stage: "Checking Skyscanner and Trip.com",
+    stage: "Checking Trip.com",
     error: undefined,
   }));
 
@@ -210,7 +278,7 @@ async function resolveFlightMarket(
   updateMarketProgress(sessionId, destinationSlug, (entry) => ({
     ...entry,
     flightStatus: "ready",
-    stage: `Flight ready from ${quote.sourceSite}`,
+    stage: `Fare ready from ${quote.sourceSite}`,
     error: undefined,
   }));
   return quote;
@@ -263,7 +331,7 @@ async function processLiveSession(sessionId: string, input: SubmitComparisonInpu
       updateMarketProgress(sessionId, marketSlug, (entry) => ({
         ...entry,
         productStatus: "error",
-        stage: "Matcha scraping failed",
+        stage: "Matcha failed",
         error: message,
       }));
       return [`${marketSlug}: ${message}`];
@@ -274,8 +342,8 @@ async function processLiveSession(sessionId: string, input: SubmitComparisonInpu
       productStatus: productFailures.length ? "error" : "ready",
       status: productFailures.length ? "partial" : "partial",
       summary: productFailures.length
-        ? "Some matcha markets failed. Continuing with available pricing and live flight checks..."
-        : "Matcha scraping finished. Checking live return fares...",
+        ? "Matcha partial. Checking fare."
+        : "Matcha ready. Checking fare.",
     }));
 
     const flightSettled = await Promise.allSettled(
@@ -316,7 +384,7 @@ async function processLiveSession(sessionId: string, input: SubmitComparisonInpu
       updateMarketProgress(sessionId, destinationSlug, (entry) => ({
         ...entry,
         flightStatus: "error",
-        stage: "Flight scraping failed",
+        stage: "Fare failed",
         error: message,
       }));
       return [`${destinationSlug}: ${message}`];
@@ -429,7 +497,7 @@ export function createLiveSession(input: SubmitComparisonInput) {
     status: "loading",
     productStatus: "loading",
     flightStatus: "loading",
-    summary: "Starting comparison and preparing market jobs...",
+    summary: "Starting jobs",
     createdAt: now,
     updatedAt: now,
     originObservations: [],
@@ -439,7 +507,7 @@ export function createLiveSession(input: SubmitComparisonInput) {
         id: crypto.randomUUID(),
         role: "assistant",
         content:
-          "Comparison started. I’m discovering store URLs, batching TinyFish scraping per market, and checking live flight fares in parallel.",
+          "Starting jobs.",
         createdAt: now,
       },
     ],

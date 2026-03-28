@@ -14,6 +14,7 @@ export default defineSchema({
   productObservations: defineTable({
     observationId: v.string(),
     marketSlug: v.string(),
+    sourceKey: v.string(),
     productCategory: v.string(),
     productName: v.string(),
     brand: v.string(),
@@ -35,7 +36,13 @@ export default defineSchema({
     status: v.string(),
   })
     .index("by_market_category", ["marketSlug", "productCategory"])
-    .index("by_validity", ["marketSlug", "validUntil"]),
+    .index("by_validity", ["marketSlug", "validUntil"])
+    .index("by_marketSlug_and_productCategory", ["marketSlug", "productCategory"])
+    .index("by_marketSlug_and_productCategory_and_sourceKey", [
+      "marketSlug",
+      "productCategory",
+      "sourceKey",
+    ]),
   flightQuotes: defineTable({
     quoteId: v.string(),
     originMarketSlug: v.string(),

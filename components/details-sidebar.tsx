@@ -41,6 +41,17 @@ export function DetailsSidebar({
         ? "green"
         : "red";
 
+  function formatRawPrice(value: unknown) {
+    const numeric =
+      typeof value === "number"
+        ? value
+        : typeof value === "string"
+          ? Number.parseFloat(value)
+          : NaN;
+
+    return Number.isFinite(numeric) ? numeric.toFixed(2) : "0.00";
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-background/95">
       <div className="border-b border-border/70 px-6 py-5">
@@ -168,7 +179,7 @@ export function DetailsSidebar({
                         {observation.productOriginCountry}
                       </p>
                       <p className="text-base text-foreground">
-                        {observation.rawCurrency} {observation.rawPrice.toFixed(2)} /{" "}
+                        {observation.rawCurrency} {formatRawPrice(observation.rawPrice)} /{" "}
                         {observation.packSizeValue}
                         {observation.packSizeUnit}
                       </p>

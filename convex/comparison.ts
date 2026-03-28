@@ -82,14 +82,16 @@ export const getValidProductObservations = queryGeneric({
   },
   returns: v.array(v.any()),
   handler: async (ctx, args) => {
-    const entries = (await ctx.db.query("productObservations").collect()).filter(
-      (entry) =>
-        entry.marketSlug === args.marketSlug &&
-        entry.productCategory === args.productCategory,
-    );
-
     const now = Date.now();
+    const entries = await ctx.db
+      .query("productObservations")
+      .withIndex("by_marketSlug_and_productCategory", (q) =>
+        q.eq("marketSlug", args.marketSlug),
+      )
+      .collect();
+
     return entries
+      .filter((entry) => entry.productCategory === args.productCategory)
       .filter(
         (entry) =>
           entry.status === "fresh" && new Date(entry.validUntil).getTime() > now,
@@ -119,7 +121,7 @@ export const getValidProductObservations = queryGeneric({
   },
 });
 
-export const replaceProductObservations = mutationGeneric({
+export const upsertProductObservations = mutationGeneric({
   args: {
     marketSlug: v.string(),
     productCategory: v.string(),
@@ -127,40 +129,51 @@ export const replaceProductObservations = mutationGeneric({
   },
   returns: v.array(v.any()),
   handler: async (ctx, args) => {
-    const existing = (await ctx.db.query("productObservations").collect()).filter(
-      (entry) =>
-        entry.marketSlug === args.marketSlug &&
-        entry.productCategory === args.productCategory,
-    );
+    for (const observation of args.observations) {
+      const sourceKey = `${observation.sourceUrl}::${observation.productName}::${observation.packSizeValue}${observation.packSizeUnit}`;
+      const existingEntries = await ctx.db
+        .query("productObservations")
+        .withIndex("by_marketSlug_and_productCategory_and_sourceKey", (q) =>
+          q.eq("marketSlug", args.marketSlug),
+        )
+        .collect();
+      const existing =
+        existingEntries.find(
+          (entry) =>
+            entry.productCategory === args.productCategory && entry.sourceKey === sourceKey,
+        ) ?? null;
 
-    await Promise.all(existing.map((entry) => ctx.db.delete(entry._id)));
-    await Promise.all(
-      args.observations.map((observation) =>
-        ctx.db.insert("productObservations", {
-          observationId: observation.id,
-          marketSlug: args.marketSlug,
-          productCategory: args.productCategory,
-          productName: observation.productName,
-          brand: observation.brand,
-          country: observation.country,
-          city: observation.city,
-          sourceStoreName: observation.sourceStoreName,
-          sourceUrl: observation.sourceUrl,
-          sourceDomain: observation.sourceDomain,
-          productOriginCountry: observation.productOriginCountry,
-          rawPrice: observation.rawPrice,
-          rawCurrency: observation.rawCurrency,
-          packSizeValue: observation.packSizeValue,
-          packSizeUnit: observation.packSizeUnit,
-          normalizedUnit: observation.normalizedUnit,
-          normalizedQuantity: observation.normalizedQuantity,
-          normalizedPriceSGD: observation.normalizedPriceSGD,
-          scrapedAt: observation.scrapedAt,
-          validUntil: observation.validUntil,
-          status: observation.status,
-        }),
-      ),
-    );
+      const nextDocument = {
+        observationId: observation.id,
+        marketSlug: args.marketSlug,
+        sourceKey,
+        productCategory: args.productCategory,
+        productName: observation.productName,
+        brand: observation.brand,
+        country: observation.country,
+        city: observation.city,
+        sourceStoreName: observation.sourceStoreName,
+        sourceUrl: observation.sourceUrl,
+        sourceDomain: observation.sourceDomain,
+        productOriginCountry: observation.productOriginCountry,
+        rawPrice: observation.rawPrice,
+        rawCurrency: observation.rawCurrency,
+        packSizeValue: observation.packSizeValue,
+        packSizeUnit: observation.packSizeUnit,
+        normalizedUnit: observation.normalizedUnit,
+        normalizedQuantity: observation.normalizedQuantity,
+        normalizedPriceSGD: observation.normalizedPriceSGD,
+        scrapedAt: observation.scrapedAt,
+        validUntil: observation.validUntil,
+        status: observation.status,
+      };
+
+      if (existing) {
+        await ctx.db.patch(existing._id, nextDocument);
+      } else {
+        await ctx.db.insert("productObservations", nextDocument);
+      }
+    }
 
     return args.observations;
   },
@@ -332,6 +345,7 @@ export const getComparisonSession = queryGeneric({
       summary: session.summary,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
+      originObservations: [],
       notices: session.notices,
       marketProgress: [],
       results: results.map((result) => ({

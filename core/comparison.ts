@@ -146,7 +146,7 @@ export function buildSummary(params: {
       return `Waiting on enough pricing evidence to compare against ${params.origin.city}.`;
     }
 
-    return `${getMarketBySlug(cheapest.destinationSlug)?.city ?? "That destination"} has the lowest overseas sticker price right now, but none of the routes break even once return flight cost is included.`;
+    return `${getMarketBySlug(cheapest.destinationSlug)?.city ?? "That destination"} has the lowest overseas price right now, but none of the routes break even once flight cost is included.`;
   }
 
   const bestLabel =

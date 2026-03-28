@@ -3,6 +3,7 @@ import { makeFunctionReference } from "convex/server";
 
 import type {
   ComparisonSession,
+  ProductObservation,
   SubmitComparisonInput,
 } from "@/core/contracts";
 
@@ -41,6 +42,22 @@ const sendChatMessageRef = makeFunctionReference<
   ComparisonSession
 >("comparisonActions:sendChatMessage");
 
+const getValidProductObservationsRef = makeFunctionReference<
+  "query",
+  { marketSlug: string; productCategory: string },
+  ProductObservation[]
+>("comparison:getValidProductObservations");
+
+const upsertProductObservationsRef = makeFunctionReference<
+  "mutation",
+  {
+    marketSlug: string;
+    productCategory: string;
+    observations: ProductObservation[];
+  },
+  ProductObservation[]
+>("comparison:upsertProductObservations");
+
 export async function submitComparisonToConvex(input: SubmitComparisonInput) {
   return getClient().action(submitComparisonRef, input);
 }
@@ -54,4 +71,26 @@ export async function sendChatMessageToConvex(
   message: string,
 ) {
   return getClient().action(sendChatMessageRef, { sessionId, message });
+}
+
+export async function getStoredProductObservations(
+  marketSlug: string,
+  productCategory: string,
+) {
+  return getClient().query(getValidProductObservationsRef, {
+    marketSlug,
+    productCategory,
+  });
+}
+
+export async function saveProductObservationsToConvex(
+  marketSlug: string,
+  productCategory: string,
+  observations: ProductObservation[],
+) {
+  return getClient().mutation(upsertProductObservationsRef, {
+    marketSlug,
+    productCategory,
+    observations,
+  });
 }

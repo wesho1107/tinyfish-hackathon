@@ -10,7 +10,7 @@ import {
 
 import type { ComparisonSession, SubmitComparisonInput } from "@/core/contracts";
 import { formatCurrency } from "@/core/format";
-import { MARKETS, getMarketBySlug } from "@/core/markets";
+import { MARKETS } from "@/core/markets";
 import { DetailsSidebar } from "@/components/details-sidebar";
 import { TerminalChat } from "@/components/terminal-chat";
 import { WorldMap } from "@/components/world-map";
@@ -237,7 +237,7 @@ export function Dashboard() {
                     onClick={() => setIsEvidenceOpen(true)}
                   >
                     <PanelRightOpenIcon data-icon="inline-start" />
-                    Evidence
+                    Stores
                   </Button>
                 </div>
               </div>
@@ -258,7 +258,7 @@ export function Dashboard() {
                       </div>
                       <div className="flex flex-col justify-between min-w-0 rounded-[1.4rem] border border-border/60 bg-background/72 p-4">
                         <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
-                        Lowest sticker
+                        Lowest price
                         </p>
                         <p className="mt-2 font-serif text-[2rem] leading-none text-foreground">
                           {lowestStickerPrice
@@ -388,10 +388,6 @@ export function Dashboard() {
                           )}
                         </div>
                       </fieldset>
-
-                      <div className="rounded-[1rem] border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground">
-                        Break-even quantity is computed from the normalized price gap and the cheapest return fare. Choose the route and the app will tell you the threshold.
-                      </div>
 
                       {session ? (
                         <div className="rounded-[1rem] border border-primary/20 bg-primary/8 px-4 py-3 text-sm text-foreground">

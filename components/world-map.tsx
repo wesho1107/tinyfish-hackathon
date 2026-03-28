@@ -6,13 +6,22 @@ import type { ComparisonSession } from "@/core/contracts";
 import { formatCurrency } from "@/core/format";
 import { getMarketBySlug } from "@/core/markets";
 import AceternityWorldMap from "@/components/ui/world-map";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 function projectPoint(lat: number, lng: number) {
   const x = ((lng + 180) / 360) * 100;
   const y = ((90 - lat) / 180) * 100;
   return { x, y };
+}
+
+function LoadingDots() {
+  return (
+    <span className="ml-1 inline-flex gap-0.5 align-middle">
+      <span className="size-1 rounded-full bg-current opacity-45 animate-pulse [animation-delay:0ms]" />
+      <span className="size-1 rounded-full bg-current opacity-45 animate-pulse [animation-delay:180ms]" />
+      <span className="size-1 rounded-full bg-current opacity-45 animate-pulse [animation-delay:360ms]" />
+    </span>
+  );
 }
 
 type WorldMapProps = {
@@ -113,19 +122,6 @@ export function WorldMap({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 rounded-[2rem] border border-border/70 bg-card/85 p-4 shadow-[0_24px_80px_rgba(82,104,86,0.16)]">
-      <div className="flex items-center justify-between gap-4">
-        <Badge
-          variant="outline"
-          className="rounded-full border-primary/30 bg-primary/8 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.32em] text-primary"
-        >
-          {disabled
-            ? session?.summary ?? "Refreshing caches"
-            : session
-              ? "Interactive"
-              : "Awaiting run"}
-        </Badge>
-      </div>
-
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="relative flex min-h-0 items-center justify-center overflow-hidden rounded-[1.75rem] border border-border/60 bg-[radial-gradient(circle_at_top,_rgba(245,239,220,0.9),_rgba(231,240,227,0.7)_38%,_rgba(212,227,215,0.42)_100%)] px-4 py-4">
         {session ? (
@@ -180,7 +176,8 @@ export function WorldMap({
           <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-[2px]">
             <div className="max-w-md rounded-[1.25rem] border border-primary/25 bg-background/90 px-5 py-4 text-center">
               <p className="font-mono text-[11px] uppercase tracking-[0.34em] text-primary">
-                Comparison running
+                {session?.summary ?? "Loading"}
+                <LoadingDots />
               </p>
             </div>
           </div>

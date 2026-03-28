@@ -528,6 +528,30 @@ function toProductObservation(params: {
   now: Date;
 }) {
   const { item, index, market, source, now } = params;
+  const rawPrice =
+    typeof item.rawPrice === "number"
+      ? item.rawPrice
+      : typeof item.rawPrice === "string"
+        ? Number.parseFloat(item.rawPrice)
+        : 0;
+  const packSizeValue =
+    typeof item.packSizeValue === "number"
+      ? item.packSizeValue
+      : typeof item.packSizeValue === "string"
+        ? Number.parseFloat(item.packSizeValue)
+        : 30;
+  const normalizedQuantity =
+    typeof item.normalizedQuantity === "number"
+      ? item.normalizedQuantity
+      : typeof item.normalizedQuantity === "string"
+        ? Number.parseFloat(item.normalizedQuantity)
+        : 1;
+  const normalizedPriceSGD =
+    typeof item.normalizedPriceSGD === "number"
+      ? item.normalizedPriceSGD
+      : typeof item.normalizedPriceSGD === "string"
+        ? Number.parseFloat(item.normalizedPriceSGD)
+        : 0;
 
   return {
     id: `${market.slug}-${index}`,
@@ -540,13 +564,13 @@ function toProductObservation(params: {
     sourceUrl: normalizeUrl(item.sourceUrl ?? source.url) ?? source.url,
     sourceDomain: item.sourceDomain ?? getDomainFromUrl(item.sourceUrl ?? source.url),
     productOriginCountry: item.productOriginCountry ?? "Japan",
-    rawPrice: item.rawPrice ?? 0,
+    rawPrice: Number.isFinite(rawPrice) ? rawPrice : 0,
     rawCurrency: item.rawCurrency ?? "USD",
-    packSizeValue: item.packSizeValue ?? 30,
+    packSizeValue: Number.isFinite(packSizeValue) ? packSizeValue : 30,
     packSizeUnit: item.packSizeUnit ?? "g",
     normalizedUnit: item.normalizedUnit ?? "30g",
-    normalizedQuantity: item.normalizedQuantity ?? 1,
-    normalizedPriceSGD: item.normalizedPriceSGD ?? 0,
+    normalizedQuantity: Number.isFinite(normalizedQuantity) ? normalizedQuantity : 1,
+    normalizedPriceSGD: Number.isFinite(normalizedPriceSGD) ? normalizedPriceSGD : 0,
     scrapedAt: now.toISOString(),
     validUntil: new Date(now.getTime() + 32 * 24 * 60 * 60 * 1000).toISOString(),
     status: "fresh" as const,
@@ -667,6 +691,10 @@ export async function fetchFlightQuote(params: {
   onProgress?: FlightProgressHandler;
 }): Promise<FlightQuote> {
   const now = params.now ?? new Date();
+  const outboundDate = now.toISOString().slice(0, 10);
+  const returnDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 
   const flightSources: Array<{ site: FlightQuote["sourceSite"]; url: string }> = [
     {
@@ -690,7 +718,7 @@ export async function fetchFlightQuote(params: {
       try {
         const snapshot = await waitForTinyFishRun({
           url: source.url,
-          goal: `Search ${source.site} for the cheapest return flight from ${params.origin.city}, ${params.origin.country} to ${params.destination.city}, ${params.destination.country} within ${params.travelMonth}. Only consider itineraries with a 7-day trip duration between outbound and inbound flights. Return ONLY valid JSON. The JSON must have exactly one key called "bestQuote". The value of "bestQuote" must be either null or an object containing exactly: bestPrice, currency, normalizedPriceSGD, sourceSite, sourceUrl. Use ${source.site} as the source website.`,
+          goal: `Search ${source.site} for the cheapest return flight from ${params.origin.city}, ${params.origin.country} to ${params.destination.city}, ${params.destination.country}. Only consider itineraries departing on ${outboundDate} and returning on ${returnDate}, which is a 7-day duration. Return ONLY valid JSON. The JSON must have exactly one key called "bestQuote". The value of "bestQuote" must be either null or an object containing exactly: bestPrice, currency, normalizedPriceSGD, sourceSite, sourceUrl. Use ${source.site} as the source website.`,
         });
         const quote = extractObjectPayload<Partial<FlightQuote>>(snapshot, "bestQuote");
         return { source, quote };

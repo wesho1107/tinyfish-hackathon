@@ -71,11 +71,11 @@ const getValidFlightRef = makeFunctionReference<
   FlightQuote | null
 >("comparison:getValidFlightQuote");
 
-const replaceProductRef = makeFunctionReference<
+const upsertProductRef = makeFunctionReference<
   "mutation",
   { marketSlug: string; productCategory: string; observations: ProductObservation[] },
   ProductObservation[]
->("comparison:replaceProductObservations");
+>("comparison:upsertProductObservations");
 
 const replaceFlightRef = makeFunctionReference<
   "mutation",
@@ -174,7 +174,7 @@ export const scrapeProduct = actionGeneric({
     }
 
     const observations = await fetchProductObservations({ market });
-    await ctx.runMutation(replaceProductRef, {
+    await ctx.runMutation(upsertProductRef, {
       marketSlug: args.marketSlug,
       productCategory: args.productCategory,
       observations,
